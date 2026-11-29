@@ -27,12 +27,11 @@ public class Downloader {
     static final String modelFILE = "model.tflite";
     static final String metaModelFILE = "metaModel.tflite";
     static final String model16URL = "https://raw.githubusercontent.com/woheller69/whoBIRD-TFlite/master/BirdNET+_V3.0_Global_12K_FP16_pruned.tflite";
-    static final String metaModelURL = "https://raw.githubusercontent.com/woheller69/whoBIRD-TFlite/master/BirdNET_GLOBAL_6K_V2.4_MData_Model_V2_FP16.tflite";
+    static final String metaModelURL = "https://raw.githubusercontent.com/woheller69/whoBIRD-TFlite/master/BirdNET+_Geomodel_V3.0.5_Global_14K_FP16.tflite";
     static final String model16MD5 = "a3575f46173acbe089cabe076b85998b";
-    static final String metaModelMD5 ="c12c2baafe4d1bb098e65291bfcb2f8c";
-    static final String metaModelV1MD5 ="f1a078ae0f244a1ff5a8f1ccb645c805";
+    static final String metaModelMD5 ="37be91d8d7dfe273cf54d72a465baff1";
     static long model16Size = 70887084;
-    static final long metaModelSize = 14770468;
+    static final long metaModelSize = 7748728;
     static long downloadModelSize = 0;
     static long downloadMetaModelSize = 0;
     static boolean downloadModelFinished = false;
@@ -64,9 +63,9 @@ public class Downloader {
         }
 
         if (modelFile.exists() && !(calcModelMD5.equals(model16MD5))){modelFile.delete(); downloadModelFinished = false;}
-        if (metaModelFile.exists() && (!calcMetaModelMD5.equals(metaModelMD5) && !calcMetaModelMD5.equals(metaModelV1MD5))) {metaModelFile.delete();downloadMetaModelFinished = false;}
+        if (metaModelFile.exists() && (!calcMetaModelMD5.equals(metaModelMD5))) {metaModelFile.delete();downloadMetaModelFinished = false;}
 
-        return (calcModelMD5.equals(model16MD5)) && (calcMetaModelMD5.equals(metaModelMD5) || calcMetaModelMD5.equals(metaModelV1MD5));
+        return (calcModelMD5.equals(model16MD5)) && (calcMetaModelMD5.equals(metaModelMD5));
     }
 
     public static void downloadModels(final Activity activity, ActivityDownloadBinding binding) {
