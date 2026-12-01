@@ -9,8 +9,8 @@
     <string name="download_model_text">whoBIRD moet het BirdNET model downloaden (~ 85MB).</string>
     <string name="start">Daar gaan we</string>
     <string name="error_download">Download fout</string>
-    <string name="error_audio_permission">Microfoon toegang niet verleend</string>
-    <string name="error_location_permission">Locatie toegang niet verleend</string>
+    <string name="error_audio_permission">Microfoontoegang niet verleend</string>
+    <string name="error_location_permission">Locatietoegang niet verleend</string>
     <string name="show_images">Toon afbeeldingen</string>
     <string name="clear_db">Waarnemingen verwijderd</string>
     <string name="detailed_list">Gedetailleerde lijst</string>
@@ -20,7 +20,7 @@
     <string name="settings_highpass">Hoogdoorlaatfilter [Hz]</string>
     <string name="source_unprocessed">Onbewerkt</string>
     <string name="source_microphone">Microfoon</string>
-    <string name="source_voicerecognition">Spraak herkenning</string>
+    <string name="source_voicerecognition">Spraakherkenning</string>
     <string name="settings_audiosource">Geluidsbron</string>
     <string name="settings_notification_sound">Meldingsgeluid</string>
     <string name="save_wav">Bewaar .wav bestanden</string>
@@ -35,4 +35,5 @@
     <string name="bluetooth_connection">Gebruik bluetooth</string>
     <string name="error_invalid_GPS">Ongeldig GPS-formaat</string>
     <string name="manual_location">Locatie instellen</string>
+    <string name="download_model_restrictions">BirdNET mag niet gebruikt worden om activiteiten te faciliteren die schadelijk zijn voor wilde dieren, ecosystemen of mensen!</string>
 </resources>
