@@ -35,4 +35,5 @@
     <string name="bluetooth_connection">Używaj Bluetooth</string>
     <string name="manual_location">Ustaw lokalizację</string>
     <string name="error_invalid_GPS">Niewłaściwy format GPS</string>
+    <string name="download_model_restrictions">Serwisu BirdNET nie wolno wykorzystywać do działań szkodliwych dla dzikiej przyrody, ekosystemów lub ludzi!</string>
 </resources>
