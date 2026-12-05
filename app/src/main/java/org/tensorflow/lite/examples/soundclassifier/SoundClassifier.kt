@@ -89,7 +89,7 @@ class SoundClassifier(
     val metaModelPath: String = "metaModel.tflite",
     /** The required audio sample rate in Hz.  */
     val sampleRate: Int = 32000,
-    /** Probability value above which a class in the meta model is labeled as active (i.e., detected) the display. (default 0.01) */
+    /** Probability value above which a class in the meta model is labeled as active (i.e., detected) */
     var metaProbabilityThreshold: Float = 0.03f,  //geoExclude from birdnet live app uses 0.03 as cut off
 
     /** Probability value above which a class is shown as image. (default 0.5) */
@@ -112,7 +112,7 @@ class SoundClassifier(
 
   /** Names of the model's output classes.  */
   lateinit var labelList: List<String>
-
+  lateinit var labelSciList: List<String>
   private lateinit var eBirdList: List<String>
 
   lateinit var convertList: List<Int>
@@ -163,6 +163,7 @@ class SoundClassifier(
 
   init {
     loadLabels(context)
+    loadScientificLabels(context)
     loadAssetList(context)
     loadEbirdList(context)
     loadConvertList(context)
@@ -262,6 +263,28 @@ class SoundClassifier(
       eBirdList = wordList.map { it }
     } catch (e: IOException) {
       Log.e("ViewActivity", "Failed to read labels ${"taxo_code.txt"}: ${e.message}")
+    }
+  }
+
+
+  /** Retrieve scientific labels from "labels_sci.txt" file */
+  private fun loadScientificLabels(context: Context) {
+
+    val filename = options.labelsBase+"_sci.txt"
+
+    try {
+      val reader =
+        BufferedReader(InputStreamReader(context.assets.open(filename)))
+      val wordList = mutableListOf<String>()
+      reader.useLines { lines ->
+        lines.forEach {
+          wordList.add(it)
+        }
+      }
+      labelSciList = wordList.map { it.toTitleCase()}
+      Log.i(TAG, "Scientific label list entries: ${labelSciList.size}")
+    } catch (e: IOException) {
+      Log.e(TAG, "Failed to read scientific labels ${filename}: ${e.message}")
     }
   }
 
@@ -717,8 +740,8 @@ class SoundClassifier(
             mBinding.webview.loadUrl(url)
             mBinding.webviewUrl.setText(url)
             mBinding.webviewUrl.setVisibility(View.VISIBLE)
-            mBinding.webviewName.setText(labelList[max.index].split("_").last())
-            mBinding.webviewLatinname.setText(labelList[max.index].split("_").first())
+            mBinding.webviewName.setText(labelList[max.index])
+            mBinding.webviewLatinname.setText(labelSciList[max.index])
             mBinding.webviewLatinname.setVisibility(View.VISIBLE)
             mBinding.webviewName.setVisibility(View.VISIBLE)
             mBinding.webviewReload.setVisibility(View.VISIBLE)
@@ -750,7 +773,7 @@ class SoundClassifier(
     val sharedPref = PreferenceManager.getDefaultSharedPreferences(mContext)
     if (element != null && element.value > sharedPref.getInt("model_threshold", 30)/100.0) {
       val label =
-        labelList[element.index].split("_").last()  //show in locale language
+        labelList[element.index]  //show in locale language
       Handler(Looper.getMainLooper()).post {
         tv.setText(label + "  " + Math.round(element.value * 100.0) + "%")
         if (element.value < 0.3) tv.setBackgroundResource(R.drawable.oval_red_dotted)
@@ -786,10 +809,8 @@ class SoundClassifier(
     return copy
   }
 
-  private fun String.toTitleCase() =
-    splitToSequence("_")
-      .map { it.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() } }
-      .joinToString("_")
+  fun String.toTitleCase() =
+    replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
       .trim()
 
   companion object {

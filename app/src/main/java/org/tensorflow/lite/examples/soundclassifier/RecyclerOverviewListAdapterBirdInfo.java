@@ -15,13 +15,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import kotlin.Pair;
+import kotlin.Triple;
 
 
 public class RecyclerOverviewListAdapterBirdInfo extends RecyclerView.Adapter<RecyclerOverviewListAdapterBirdInfo.ObservationViewHolder> {
-    private ArrayList<kotlin.Pair<Integer, String>> birdList;
+    private ArrayList<kotlin.Triple<Integer, String, String>> birdList;
 
-    public RecyclerOverviewListAdapterBirdInfo(Context context, ArrayList<kotlin.Pair<Integer, String>> birdList) {
+    public RecyclerOverviewListAdapterBirdInfo(Context context, ArrayList<kotlin.Triple<Integer, String, String>> birdList) {
         this.birdList = birdList;
     }
 
@@ -34,8 +34,8 @@ public class RecyclerOverviewListAdapterBirdInfo extends RecyclerView.Adapter<Re
     @Override
     public void onBindViewHolder(ObservationViewHolder holder, int position) {
         List<String> parts = Arrays.asList(birdList.get(position).getSecond().split("_"));
-        holder.name.setText(parts.get(parts.size() - 1));
-        holder.latinName.setText(parts.get(0));
+        holder.name.setText(birdList.get(position).getThird());
+        holder.latinName.setText(birdList.get(position).getSecond());
         holder.holder.setBackgroundResource(R.drawable.oval_green_thin);
     }
 
@@ -48,7 +48,7 @@ public class RecyclerOverviewListAdapterBirdInfo extends RecyclerView.Adapter<Re
         return birdList.get(position).getFirst();
     }
 
-    public void updateBirdList(@NotNull ArrayList<Pair<Integer, String>> allBirdsList) {
+    public void updateBirdList(@NotNull ArrayList<Triple<Integer, String, String>> allBirdsList) {
         birdList = allBirdsList;
         notifyDataSetChanged();
     }

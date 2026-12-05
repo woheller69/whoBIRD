@@ -26,9 +26,10 @@ class BirdInfoActivity : BaseActivity() {
     private lateinit var adapter: RecyclerOverviewListAdapterBirdInfo
     private lateinit var assetList: List<String>
     private lateinit var labelList: List<String>
+    private lateinit var labelSciList: List<String>
     private lateinit var eBirdList: List<String>
     private lateinit var mContext: Context
-    private lateinit var allBirdsList: ArrayList<Pair<Int, String>>
+    private lateinit var allBirdsList: ArrayList<Triple<Int, String, String>>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,11 +83,16 @@ class BirdInfoActivity : BaseActivity() {
             true
         }
         loadLabels(this)
+        loadScientificLabels(this)
         loadAssetList(this)
         loadEbirdList(this)
-        allBirdsList = labelList.mapIndexed { index, element ->
-            Pair(index, element)
-        }.sortedBy { it.second.split("_")[1] }.toCollection(ArrayList())
+        allBirdsList = labelList
+            .zip(labelSciList)
+            .mapIndexed { index, (common, scientific) ->
+                Triple(index, scientific, common)
+            }
+            .sortedBy { it.third }  // sort by common name
+            .toCollection(ArrayList())
 
     }
 
@@ -126,9 +132,9 @@ class BirdInfoActivity : BaseActivity() {
                             binding.webview.loadUrl(url)
                             binding.webviewUrl.setText(url)
                             binding.webviewUrl.setVisibility(View.VISIBLE)
-                            binding.webviewName.setText(labelList[adapter.getSpeciesID(position)].split("_").last())
+                            binding.webviewName.setText(labelList[adapter.getSpeciesID(position)])
                             binding.webviewName.setVisibility(View.VISIBLE)
-                            binding.webviewLatinname.setText(labelList[adapter.getSpeciesID(position)].split("_").first())
+                            binding.webviewLatinname.setText(labelSciList[adapter.getSpeciesID(position)])
                             binding.webviewLatinname.setVisibility(View.VISIBLE)
                             binding.webviewReload.setVisibility(View.VISIBLE)
                             binding.webviewEbird.setVisibility(View.VISIBLE)
@@ -142,10 +148,12 @@ class BirdInfoActivity : BaseActivity() {
             })
         )
         binding.searchEdit.doOnTextChanged { text, start, before, count ->
-            allBirdsList = labelList.mapIndexed { index, element ->
-                Pair(index, element)
-            }.filter { it.second.contains(text.toString(), ignoreCase = true) } // Add the filter here
-                .sortedBy { it.second.split("_")[1] }
+            allBirdsList = labelList
+                .zip(labelSciList)
+                .mapIndexed { index, (common, scientific) ->
+                    Triple(index, scientific, common)
+                }.filter { it.second.contains(text.toString(), ignoreCase = true) || it.third.contains(text.toString(), ignoreCase = true) } // Add the filter here
+                .sortedBy { it.third }  // sort by common name
                 .toCollection(ArrayList())
             adapter.updateBirdList(allBirdsList);
         }
@@ -158,7 +166,7 @@ class BirdInfoActivity : BaseActivity() {
 
         try {
             val reader =
-                BufferedReader(InputStreamReader(context.assets.open("assets.txt")))  //TODO: Common definition for all classes
+                BufferedReader(InputStreamReader(context.assets.open("assets.txt")))
             val wordList = mutableListOf<String>()
             reader.useLines { lines ->
                 lines.forEach {
@@ -189,8 +197,29 @@ class BirdInfoActivity : BaseActivity() {
         }
     }
 
+    /** Retrieve scientific labels from "labels_sci.txt" file */
+    private fun loadScientificLabels(context: Context) {
+
+        val filename = "labels"+"_sci.txt"
+
+        try {
+            val reader =
+                BufferedReader(InputStreamReader(context.assets.open(filename)))
+            val wordList = mutableListOf<String>()
+            reader.useLines { lines ->
+                lines.forEach {
+                    wordList.add(it)
+                }
+            }
+            labelSciList = wordList.map { it.toTitleCase() }
+            Log.i("BirdInfoActivity", "Scientific label list entries: ${labelSciList.size}")
+        } catch (e: IOException) {
+            Log.e("BirdInfoActivity", "Failed to read scientific labels ${filename}: ${e.message}")
+        }
+    }
+
     /** Retrieve labels from "labels.txt" file */
-    private fun loadLabels(context: Context) { //TODO: Refactor
+    private fun loadLabels(context: Context) {
         val localeList = context.resources.configuration.locales
         var language = localeList.get(0).language
 
@@ -208,7 +237,7 @@ class BirdInfoActivity : BaseActivity() {
             }
         }
 
-        var filename = "labels"+"_${language}.txt"    // TODO: Common definition for all classes
+        var filename = "labels"+"_${language}.txt"
 
         //Check if file exists
         val assetManager = context.assets // Replace 'assets' with actual AssetManager instance
@@ -244,9 +273,7 @@ class BirdInfoActivity : BaseActivity() {
     }
 
     private fun String.toTitleCase() =
-        splitToSequence("_")
-            .map { it.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() } }
-            .joinToString("_")
+        replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
             .trim()
 
     companion object {

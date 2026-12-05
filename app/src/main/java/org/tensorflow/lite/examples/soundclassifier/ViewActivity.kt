@@ -41,6 +41,7 @@ class ViewActivity : BaseActivity() {
     private lateinit var birdObservations: ArrayList<BirdObservation>
     private lateinit var assetList: List<String>
     private lateinit var labelList: List<String>
+    private lateinit var labelSciList: List<String>
     private lateinit var eBirdList: List<String>
     private lateinit var mContext: Context
 
@@ -115,6 +116,7 @@ class ViewActivity : BaseActivity() {
             true
         }
         loadLabels(this)
+        loadScientificLabels(this)
         loadAssetList(this)
         loadEbirdList(this)
     }
@@ -127,7 +129,7 @@ class ViewActivity : BaseActivity() {
 
         //replace names with values from current language
         for (birdObservation in birdObservations){
-            birdObservation.name = labelList.get(birdObservation.speciesId).split("_").last()
+            birdObservation.name = labelList.get(birdObservation.speciesId)
         }
 
         adapter = RecyclerOverviewListAdapterObservations(applicationContext, birdObservations)
@@ -165,9 +167,9 @@ class ViewActivity : BaseActivity() {
                             binding.webview.loadUrl(url)
                             binding.webviewUrl.setText(url)
                             binding.webviewUrl.setVisibility(View.VISIBLE)
-                            binding.webviewName.setText(labelList[adapter.getSpeciesID(position)].split("_").last())
+                            binding.webviewName.setText(labelList[adapter.getSpeciesID(position)])
                             binding.webviewName.setVisibility(View.VISIBLE)
-                            binding.webviewLatinname.setText(labelList[adapter.getSpeciesID(position)].split("_").first())
+                            binding.webviewLatinname.setText(labelSciList[adapter.getSpeciesID(position)])
                             binding.webviewLatinname.setVisibility(View.VISIBLE)
                             binding.webviewReload.setVisibility(View.VISIBLE)
                             binding.webviewEbird.setVisibility(View.VISIBLE)
@@ -190,7 +192,7 @@ class ViewActivity : BaseActivity() {
 
         try {
             val reader =
-                BufferedReader(InputStreamReader(context.assets.open("assets.txt")))  //TODO: Common definition for all classes
+                BufferedReader(InputStreamReader(context.assets.open("assets.txt")))
             val wordList = mutableListOf<String>()
             reader.useLines { lines ->
                 lines.forEach {
@@ -221,8 +223,28 @@ class ViewActivity : BaseActivity() {
         }
     }
 
+    /** Retrieve scientific labels from "labels_sci.txt" file */
+    private fun loadScientificLabels(context: Context) {
+        val filename = "labels"+"_sci.txt"
+
+        try {
+            val reader =
+                BufferedReader(InputStreamReader(context.assets.open(filename)))
+            val wordList = mutableListOf<String>()
+            reader.useLines { lines ->
+                lines.forEach {
+                    wordList.add(it)
+                }
+            }
+            labelSciList = wordList.map { it.toTitleCase() }
+            Log.i("ViewActivity", "Scientific label list entries: ${labelSciList.size}")
+        } catch (e: IOException) {
+            Log.e("ViewActivity", "Failed to read scientific labels ${filename}: ${e.message}")
+        }
+    }
+
     /** Retrieve labels from "labels.txt" file */
-    private fun loadLabels(context: Context) { //TODO: Refactor
+    private fun loadLabels(context: Context) {
         val localeList = context.resources.configuration.locales
         var language = localeList.get(0).language
 
@@ -240,7 +262,7 @@ class ViewActivity : BaseActivity() {
             }
         }
 
-        var filename = "labels"+"_${language}.txt"    // TODO: Common definition for all classes
+        var filename = "labels"+"_${language}.txt"
 
         //Check if file exists
         val assetManager = context.assets // Replace 'assets' with actual AssetManager instance
@@ -276,9 +298,7 @@ class ViewActivity : BaseActivity() {
     }
 
     private fun String.toTitleCase() =
-        splitToSequence("_")
-            .map { it.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() } }
-            .joinToString("_")
+        replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
             .trim()
 
     companion object {
@@ -309,7 +329,7 @@ class ViewActivity : BaseActivity() {
 
         val locationString = adapter.getLocation(position)
 
-        val shareString = dateString + ", " + timeString + ", " + labelList[id].replace("_",", ") + ", " + locationString +"\n\nGet whoBIRD on F-Droid"
+        val shareString = dateString + ", " + timeString + ", " + labelSciList[id]+ ", " + labelList[id] + ", " + locationString +"\n\nGet whoBIRD on F-Droid"
 
         val shareIntent = Intent(Intent.ACTION_SEND)
         shareIntent.type = "text/plain"
