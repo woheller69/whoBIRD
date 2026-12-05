@@ -52,12 +52,17 @@
                     android:gravity="center"
                     android:textSize="18dp"
                     android:text="@string/download_model_text" />
-                <CheckBox
-                    android:id="@+id/option32bit"
+
+
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="32bit (~63MB)"
-                    android:textColor="?colorPrimary"/>
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:textColor="?colorPrimary"
+                    android:gravity="center"
+                    android:textSize="16dp"
+                    android:text="@string/download_model_restrictions" />
 
                 <ImageButton
                     android:id="@+id/download_button"

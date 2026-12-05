@@ -51,8 +51,6 @@ import java.util.Timer
 import java.util.TimerTask
 import kotlin.concurrent.scheduleAtFixedRate
 import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.round
 import kotlin.math.sin
 
@@ -81,16 +79,19 @@ class SoundClassifier(
     val labelsBase: String = "labels",
     /** Path of the converted .tflite file, relative to the assets/ directory.  */
     val assetFile: String = "assets.txt",
+    /** Path of the .txt file, relative to the assets/ directory.  */
+    val convertFile: String = "convert.txt",
+    /** Path of the .txt file, relative to the assets/ directory.  */
+    val convertGeoFile: String = "convert_geo.txt",
     /** Path of the converted .tflite file, relative to the assets/ directory.  */
     val modelPath: String = "model.tflite",
     /** Path of the meta model .tflite file, relative to the assets/ directory.  */
     val metaModelPath: String = "metaModel.tflite",
     /** The required audio sample rate in Hz.  */
-    val sampleRate: Int = 48000,
+    val sampleRate: Int = 32000,
     /** Probability value above which a class in the meta model is labeled as active (i.e., detected) the display. (default 0.01) */
-    var metaProbabilityThreshold1: Float = 0.01f,  //min must be > 0
-    var metaProbabilityThreshold2: Float = 0.008f,  //min must be > 0
-    var metaProbabilityThreshold3: Float = 0.001f,  //min must be > 0
+    var metaProbabilityThreshold: Float = 0.03f,  //geoExclude from birdnet live app uses 0.03 as cut off
+
     /** Probability value above which a class is shown as image. (default 0.5) */
     var displayImageThreshold: Float = 0.65f,  //min must be > 0
   )
@@ -111,6 +112,12 @@ class SoundClassifier(
 
   /** Names of the model's output classes.  */
   lateinit var labelList: List<String>
+
+  private lateinit var eBirdList: List<String>
+
+  lateinit var convertList: List<Int>
+
+  lateinit var convertGeoList: List<Int>
 
   /** Names of the model's output classes.  */
   lateinit var assetList: List<String>
@@ -135,7 +142,9 @@ class SoundClassifier(
 
   /** Used to hold the real-time probabilities predicted by the model for the output classes.  */
   private lateinit var predictionProbs: FloatArray
+  private lateinit var predictionProbsOld: FloatArray
   private lateinit var metaPredictionProbs: FloatArray
+  private lateinit var metaPredictionProbsOld: FloatArray
   private lateinit var metaPredictionProbsMax: FloatArray
 
   /** Latest prediction latency in milliseconds.  */
@@ -155,6 +164,9 @@ class SoundClassifier(
   init {
     loadLabels(context)
     loadAssetList(context)
+    loadEbirdList(context)
+    loadConvertList(context)
+    loadConvertGeoList(context)
     setupInterpreter(context)
     setupMetaInterpreter(context)
   }
@@ -200,7 +212,59 @@ class SoundClassifier(
       Log.e(TAG, "Failed to read labels ${options.assetFile}: ${e.message}")
     }
   }
-  
+
+  private fun loadConvertList(context: Context) {
+
+    try {
+      val reader =
+        BufferedReader(InputStreamReader(context.assets.open(options.convertFile)))
+      val wordList = mutableListOf<String>()
+      reader.useLines { lines ->
+        lines.forEach {
+          wordList.add(it.trim())
+        }
+      }
+      convertList = wordList.map { Integer.parseInt(it) }
+    } catch (e: IOException) {
+      Log.e(TAG, "Failed to read ${options.convertFile}: ${e.message}")
+    }
+  }
+
+  private fun loadConvertGeoList(context: Context) {
+
+    try {
+      val reader =
+        BufferedReader(InputStreamReader(context.assets.open(options.convertGeoFile)))
+      val wordList = mutableListOf<String>()
+      reader.useLines { lines ->
+        lines.forEach {
+          wordList.add(it.trim())
+        }
+      }
+      convertGeoList = wordList.map { Integer.parseInt(it) }
+    } catch (e: IOException) {
+      Log.e(TAG, "Failed to read ${options.convertGeoFile}: ${e.message}")
+    }
+  }
+
+  /** Retrieve eBird taxonomy list from "taxo_code" file */
+  private fun loadEbirdList(context: Context) {
+
+    try {
+      val reader =
+        BufferedReader(InputStreamReader(context.assets.open("taxo_code.txt")))
+      val wordList = mutableListOf<String>()
+      reader.useLines { lines ->
+        lines.forEach {
+          wordList.add(it.trim())
+        }
+      }
+      eBirdList = wordList.map { it }
+    } catch (e: IOException) {
+      Log.e("ViewActivity", "Failed to read labels ${"taxo_code.txt"}: ${e.message}")
+    }
+  }
+
   /** Retrieve labels from "labels.txt" file */
   private fun loadLabels(context: Context) {
     val localeList = context.resources.configuration.locales
@@ -272,7 +336,8 @@ class SoundClassifier(
     // Inspect input and output specs.
     val inputShape = interpreter.getInputTensor(0).shape()
     Log.i(TAG, "TFLite model input shape: ${inputShape.contentToString()}")
-    modelInputLength = inputShape[1]
+    //modelInputLength = inputShape[1]
+    modelInputLength = 96000
 
     val outputShape = interpreter.getOutputTensor(0).shape()
     Log.i(TAG, "TFLite output shape: ${outputShape.contentToString()}")
@@ -326,6 +391,8 @@ class SoundClassifier(
     metaPredictionProbs = FloatArray(metaModelNumClasses) { 1f }
     metaInputBuffer = FloatBuffer.allocate(metaModelInputLength)
 
+    predictionProbsOld = FloatArray(labelList.size) { Float.NaN }
+    metaPredictionProbsOld = FloatArray(labelList.size) { 1f }
   }
 
   fun runMetaInterpreter(location: Location) {
@@ -347,12 +414,11 @@ class SoundClassifier(
     if (metaExtended) { // Only run for all 48 weeks if option is set
       metaPredictionProbsMax = FloatArray(metaModelNumClasses) { 0f }
       for (weekindex in 1..48) {
-        val weekMeta = cos(Math.toRadians(weekindex * 7.5)) + 1.0
 
         // Prepare input buffer
         metaInputBuffer.put(0, lat)
         metaInputBuffer.put(1, lon)
-        metaInputBuffer.put(2, weekMeta.toFloat())
+        metaInputBuffer.put(2, weekindex.toFloat())
         metaInputBuffer.rewind()
 
         // Run interpreter
@@ -370,10 +436,9 @@ class SoundClassifier(
     }
 
     // Run for the current week
-    val weekMeta = cos(Math.toRadians(week * 7.5)) + 1.0
     metaInputBuffer.put(0, lat)
     metaInputBuffer.put(1, lon)
-    metaInputBuffer.put(2, weekMeta.toFloat())
+    metaInputBuffer.put(2, week.toFloat())
     metaInputBuffer.rewind()
 
     metaOutputBuffer.clear()
@@ -384,22 +449,33 @@ class SoundClassifier(
     // If extended, run threshold logic for both current and max arrays
     if (metaExtended) {
       for (i in metaPredictionProbs.indices) {
-        val blended = 0.5f * applyMetaThreshold(metaPredictionProbs[i]) +
-                0.5f * applyMetaThreshold(metaPredictionProbsMax[i])
+        val blended = 0.5f * applyGeoWeight(metaPredictionProbs[i]) +
+                0.5f * applyGeoWeight(metaPredictionProbsMax[i])
         metaPredictionProbs[i] = blended
       }
     } else {
       for (i in metaPredictionProbs.indices) {
-        metaPredictionProbs[i] = applyMetaThreshold(metaPredictionProbs[i])
+        metaPredictionProbs[i] = applyGeoWeight(metaPredictionProbs[i])
       }
     }
+
+//Map to V2.4 model indices
+// 🔹 1. Clear buffer to prevent stale/NaN values
+    metaPredictionProbsOld.fill(0f)
+
+// 🔹 2. Map new → old indices
+    for (newIdx in metaPredictionProbs.indices) {
+      val oldIdx = convertGeoList.indexOf(newIdx)
+      if (oldIdx in metaPredictionProbsOld.indices) { // ✅ Handles -1 and out-of-bounds safely
+        metaPredictionProbsOld[oldIdx] = metaPredictionProbs[newIdx]
+      } //Todo: handle oldIdx == -2 which means the geomodel does not have this species, but the BirdNet model has. Currently these are 0f
+    }
+
   }
 
-  private fun applyMetaThreshold(prob: Float): Float {
+  private fun applyGeoWeight(prob: Float): Float {
     return when {
-      prob >= options.metaProbabilityThreshold1 -> 1f
-      prob >= options.metaProbabilityThreshold2 -> 0.8f
-      prob >= options.metaProbabilityThreshold3 -> 0.5f
+      prob >= options.metaProbabilityThreshold -> (0.5f + 0.5f*prob)  //mixture between geoExclude and geoMerge from birdnet live app
       else -> 0f
     }
   }
@@ -565,16 +641,30 @@ class SoundClassifier(
     recognizerWorkingBuffer.rewind()
     outputBuffer.rewind()
 
+    val newShape = intArrayOf(1, 96000)
+    interpreter.resizeInput(0, newShape)
+    interpreter.allocateTensors()
     interpreter.run(recognizerWorkingBuffer, outputBuffer)
     outputBuffer.rewind()
     outputBuffer.get(predictionProbs) // Copy data to predictionProbs.
 
+//  Map to V2.4 model indices
+// 🔹 1. Clear buffer to prevent stale/NaN values
+    predictionProbsOld.fill(0f)
+
+// 🔹 2. Map new → old indices
+    for (newIdx in predictionProbs.indices) {
+      val oldIdx = convertList.indexOf(newIdx)
+      if (oldIdx in predictionProbsOld.indices) { // ✅ Handles -1 and out-of-bounds safely
+        predictionProbsOld[oldIdx] = predictionProbs[newIdx]
+      }
+    }
+
     val metaInfluence = mBinding.metaInfluenceSlider.value / 100.0f
 
     val probList = mutableListOf<Float>()
-    for (i in predictionProbs.indices) {
-      val modelProb = 1 / (1 + exp(-predictionProbs[i])) //apply sigmoid
-      probList.add(modelProb*(1-metaInfluence + metaInfluence* metaPredictionProbs[i]))
+    for (i in predictionProbsOld.indices) {
+      probList.add(predictionProbsOld[i]*( 1- metaInfluence + metaInfluence* metaPredictionProbsOld[i]))  //sigmoid obviously already applied.
     }
 
     probList.withIndex().also {
@@ -597,8 +687,9 @@ class SoundClassifier(
       Handler(Looper.getMainLooper()).post {
 
         val url =
-          if (max!!.value > options.displayImageThreshold && assetList[max.index] != "NO_ASSET") {
-            "https://macaulaylibrary.org/asset/" + assetList[max.index] + "/embed"
+          if (max!!.value > options.displayImageThreshold && !eBirdList[max.index].startsWith("t-")) {
+            "https://birdnet.cornell.edu/taxonomy/api/image/" + eBirdList[max.index]
+            //"https://macaulaylibrary.org/asset/" + assetList[max.index] + "/embed"
             //"https://cdn.download.ams.birds.cornell.edu/api/v2/asset/" + assetList[max.index] + "/320"
           } else {
             mBinding.webview.url
@@ -620,6 +711,8 @@ class SoundClassifier(
           if (mBinding.webview.url != url) {
             mBinding.webview.setVisibility(View.INVISIBLE)
             mBinding.webview.settings.setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK)
+            mBinding.webview.settings.setUseWideViewPort(true)
+            mBinding.webview.setInitialScale(1)
             mBinding.webview.loadUrl("javascript:document.open();document.close();")  //clear view
             mBinding.webview.loadUrl(url)
             mBinding.webviewUrl.setText(url)
