@@ -1,0 +1,8 @@
+whoBIRD er den ultimate fuglekikker-følgesvennen som kan gjenkjenne fugler på lyden, hvor som helst i verden!
+Drevet av det banebrytende BirdNET-prosjektet har whoBIRD en omfattende database med over 6 000 fuglearter over hele verden.
+Ved hjelp av avanserte maskinlæringsalgoritmer kan appen nøyaktig identifisere fugler basert på deres unike lyder.
+
+Dessuten utfører whoBIRD magien sin helt og holdent på enheten din, uten å kreve en internettforbindelse.
+Det betyr at du kan bruke den når som helst, hvor som helst – enten du er dypt inne i skogen eller ved bredden av en avsidesliggende innsjø.
+
+Appen krever Android 9+

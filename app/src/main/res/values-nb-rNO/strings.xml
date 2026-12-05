@@ -1,3 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="samples_zero">Ingen lydinngang: Alle lydprøver er null!</string>
+    <string name="latitude">Breddegrad</string>
+    <string name="longitude">Lengdegrad</string>
+    <string name="dialog_Later_button">Kanskje senere</string>
+    <string name="dialog_StarOnGitHub">Liker du denne appen? Gi en stjerne på GitHub eller kjøp en kaffe til utvikleren via PayPal.</string>
+    <string name="download_model">Last ned modell</string>
+    <string name="download_model_text">whoBIRD må laste ned BirdNET V3.0 modellen (~ 85MB).</string>
+    <string name="download_model_restrictions">BirdNET må ikke brukes til å legge til rette for aktiviteter som skader dyreliv, økosystemer eller mennesker!</string>
+    <string name="start">Sett i gang</string>
+    <string name="error_download">Nedlastningsfeil</string>
+    <string name="error_audio_permission">Mikrofontillatelse er ikke gitt</string>
+    <string name="error_location_permission">Stedstillatelse er ikke gitt</string>
+    <string name="show_images">Vis bilder</string>
+    <string name="clear_db">Observasjoner er slettet</string>
+    <string name="detailed_list">Detaljert liste</string>
+    <string name="delete">Fjerne alle observasjoner?</string>
+    <string name="share_app">Del appen</string>
+    <string name="settings_threshold">Terskelverdi [%]</string>
+    <string name="settings_highpass">Høypassfilter [Hz]</string>
+    <string name="source_unprocessed">Uprosessert</string>
+    <string name="source_microphone">Mikrofon</string>
+    <string name="source_voicerecognition">Stemmegjenkjenning</string>
+    <string name="settings_audiosource">Lydkilde</string>
+    <string name="settings_notification_sound">Notifikasjonslyd</string>
+    <string name="save_wav">Lagre .wav-filer</string>
+    <string name="summary_save_wav">Lagrer en .wav fil for hver deteksjon i din musikkk-mappe. Krever Android 12+</string>
+    <string name="language">Språk</string>
+    <string name="high_contrast_theme">Høykontrast</string>
+    <string name="settings_meta_extended">Vektet metamodell</string>
+    <string name="summary_meta_extended">Denne metoden krever kortvarig mer CPU-ressurser når posisjonen endres</string>
+    <string name="show_spectrogram">Vis spektrogram</string>
+    <string name="summary_show_spectrogram">Høy CPU-belastning, ikke anbefalt på trege enheter</string>
+    <string name="meta_influence">Steds-/datopåvirkning</string>
+    <string name="bluetooth_connection">Bruk bluetooth</string>
+    <string name="manual_location">Set posisjon</string>
+    <string name="error_invalid_GPS">Feil GPS-format</string>
 </resources>
