@@ -92,6 +92,7 @@ class BirdInfoActivity : BaseActivity() {
                 Triple(index, scientific, common)
             }
             .sortedBy { it.third }  // sort by common name
+            .distinctBy { it.second }  //remove duplicates
             .toCollection(ArrayList())
 
     }
@@ -154,8 +155,9 @@ class BirdInfoActivity : BaseActivity() {
                     Triple(index, scientific, common)
                 }.filter { it.second.contains(text.toString(), ignoreCase = true) || it.third.contains(text.toString(), ignoreCase = true) } // Add the filter here
                 .sortedBy { it.third }  // sort by common name
+                .distinctBy { it.second }  //remove duplicates
                 .toCollection(ArrayList())
-            adapter.updateBirdList(allBirdsList);
+            adapter.updateBirdList(allBirdsList)
         }
 
     }
