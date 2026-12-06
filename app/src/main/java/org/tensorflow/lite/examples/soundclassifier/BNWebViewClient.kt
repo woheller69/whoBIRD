@@ -13,9 +13,11 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import java.io.ByteArrayInputStream
+import java.util.Locale
+import java.util.Locale.getDefault
 
-//Webview Client to load images from Macaulay Library
-open class MlWebViewClient(activity: AppCompatActivity) : WebViewClient() {
+//Webview Client to load images from API
+open class BNWebViewClient(activity: AppCompatActivity) : WebViewClient() {
     var mError = false
     var mActivity = activity
 
@@ -39,7 +41,7 @@ open class MlWebViewClient(activity: AppCompatActivity) : WebViewClient() {
     }
 
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-        return false  //allow redirects for new bot detection
+        return !request?.url?.host.toString().equals("birdnet.cornell.edu", ignoreCase = true)
     }
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -51,18 +53,18 @@ open class MlWebViewClient(activity: AppCompatActivity) : WebViewClient() {
         view: WebView,
         request: WebResourceRequest
     ): WebResourceResponse? {
-
-        if (request.url.toString()
-                .contains("www.googletagmanager.com") || request.url.toString().endsWith(".js") || request.url.toString().contains("favicon")
+        if (!request.url.host.toString().equals("birdnet.cornell.edu", ignoreCase = true)
+            || request.url.toString().endsWith(".js")
+            || request.url.toString().contains("favicon")
         ) {
-            Log.d("whoBird", "Blocked:" + request.url.toString())
+            //Log.d("whoBird", "Blocked:" + request.url.toString())
             return WebResourceResponse(
                 "text/plain",
                 "UTF-8",
                 ByteArrayInputStream("".toByteArray())
             )
         } else {
-            Log.d("whoBird", "Allowed:" + request.url.toString())
+            //Log.d("whoBird", "Allowed:" + request.url.toString())
             return null
         }
 

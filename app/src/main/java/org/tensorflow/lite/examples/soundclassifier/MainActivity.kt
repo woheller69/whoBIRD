@@ -46,6 +46,7 @@ class MainActivity : BaseActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    LabelFactory.initialize(this)
     binding = ActivityMainBinding.inflate(layoutInflater)
     setContentView(binding.root)
 
@@ -69,15 +70,15 @@ class MainActivity : BaseActivity() {
       displayMetrics.widthPixels
     }
     val paramsWebview: ViewGroup.LayoutParams = binding.webview.getLayoutParams() as ViewGroup.LayoutParams
-    paramsWebview.height = (width / 1.8f).toInt()
+    paramsWebview.height = (width / 1.5f).toInt()
     val paramsIcon: ViewGroup.LayoutParams = binding.icon.getLayoutParams() as ViewGroup.LayoutParams
-    paramsIcon.height = (width / 1.8f).toInt()
+    paramsIcon.height = (width / 1.5f).toInt()
 
     binding.rangeSlider.labelBehavior = LABEL_GONE
 
     soundClassifier = SoundClassifier(this, binding, SoundClassifier.Options())
     binding.gps.setText(getString(R.string.latitude)+": --.-- / " + getString(R.string.longitude) + ": --.--" )
-    binding.webview.setWebViewClient(object : MlWebViewClient(this) {})
+    binding.webview.setWebViewClient(object : BNWebViewClient(this) {})
     binding.webview.settings.setDomStorageEnabled(true)
     binding.webview.settings.setJavaScriptEnabled(true)
 

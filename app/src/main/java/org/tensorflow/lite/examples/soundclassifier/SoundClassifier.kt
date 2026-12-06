@@ -46,13 +46,11 @@ import java.nio.FloatBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 import java.time.LocalDate
-import java.util.Locale
 import java.util.Timer
 import java.util.TimerTask
 import kotlin.concurrent.scheduleAtFixedRate
 import kotlin.math.ceil
 import kotlin.math.round
-import kotlin.math.sin
 
 /**
  * Performs classification on sound.
@@ -75,10 +73,6 @@ class SoundClassifier(
     this.database = BirdDBHelper.getInstance(mContext)
   }
   class Options(
-    /** Path of the converted model label file, relative to the assets/ directory.  */
-    val labelsBase: String = "labels",
-    /** Path of the converted .tflite file, relative to the assets/ directory.  */
-    val assetFile: String = "assets.txt",
     /** Path of the .txt file, relative to the assets/ directory.  */
     val convertFile: String = "convert.txt",
     /** Path of the .txt file, relative to the assets/ directory.  */
@@ -120,7 +114,6 @@ class SoundClassifier(
   lateinit var convertGeoList: List<Int>
 
   /** Names of the model's output classes.  */
-  lateinit var assetList: List<String>
 
   /** How many milliseconds between consecutive model inference calls.  */
   private var inferenceInterval = 800L
@@ -162,10 +155,10 @@ class SoundClassifier(
   private lateinit var metaInputBuffer: FloatBuffer
 
   init {
-    loadLabels(context)
-    loadScientificLabels(context)
-    loadAssetList(context)
-    loadEbirdList(context)
+    labelList = LabelFactory.commonLabels
+    labelSciList = LabelFactory.scientificLabels
+    eBirdList = LabelFactory.eBirdCodes
+
     loadConvertList(context)
     loadConvertGeoList(context)
     setupInterpreter(context)
@@ -193,25 +186,6 @@ class SoundClassifier(
     audioRecord.stop()
     isRecording = false
 
-  }
-
-
-  /** Retrieve asset list from "asset_list" file */
-  private fun loadAssetList(context: Context) {
-
-    try {
-      val reader =
-        BufferedReader(InputStreamReader(context.assets.open(options.assetFile)))
-      val wordList = mutableListOf<String>()
-      reader.useLines { lines ->
-        lines.forEach {
-          wordList.add(it.trim())
-        }
-      }
-      assetList = wordList.map { it }
-    } catch (e: IOException) {
-      Log.e(TAG, "Failed to read labels ${options.assetFile}: ${e.message}")
-    }
   }
 
   private fun loadConvertList(context: Context) {
@@ -245,99 +219,6 @@ class SoundClassifier(
       convertGeoList = wordList.map { Integer.parseInt(it) }
     } catch (e: IOException) {
       Log.e(TAG, "Failed to read ${options.convertGeoFile}: ${e.message}")
-    }
-  }
-
-  /** Retrieve eBird taxonomy list from "taxo_code" file */
-  private fun loadEbirdList(context: Context) {
-
-    try {
-      val reader =
-        BufferedReader(InputStreamReader(context.assets.open("taxo_code.txt")))
-      val wordList = mutableListOf<String>()
-      reader.useLines { lines ->
-        lines.forEach {
-          wordList.add(it.trim())
-        }
-      }
-      eBirdList = wordList.map { it }
-    } catch (e: IOException) {
-      Log.e("ViewActivity", "Failed to read labels ${"taxo_code.txt"}: ${e.message}")
-    }
-  }
-
-
-  /** Retrieve scientific labels from "labels_sci.txt" file */
-  private fun loadScientificLabels(context: Context) {
-
-    val filename = options.labelsBase+"_sci.txt"
-
-    try {
-      val reader =
-        BufferedReader(InputStreamReader(context.assets.open(filename)))
-      val wordList = mutableListOf<String>()
-      reader.useLines { lines ->
-        lines.forEach {
-          wordList.add(it)
-        }
-      }
-      labelSciList = wordList.map { it.toTitleCase()}
-      Log.i(TAG, "Scientific label list entries: ${labelSciList.size}")
-    } catch (e: IOException) {
-      Log.e(TAG, "Failed to read scientific labels ${filename}: ${e.message}")
-    }
-  }
-
-  /** Retrieve labels from "labels.txt" file */
-  private fun loadLabels(context: Context) {
-    val localeList = context.resources.configuration.locales
-    var language = localeList.get(0).language
-
-    if (language == "en") {
-      val country = localeList.get(0).country
-      language = when (country) {
-          "GB", "AU", "NZ", "IE", "ZA" -> "en_uk"
-          else -> "en"
-      }
-    } else if (language == "pt") {
-      val country = localeList.get(0).country
-      language = when (country) {
-          "BR" -> "pt_BR"
-          else -> "pt_PT"
-      }
-    }
-
-    var filename = options.labelsBase+"_${language}.txt"
-
-    //Check if file exists
-    val assetManager = context.assets // Replace 'assets' with actual AssetManager instance
-    try {
-      val mapList = assetManager.list("")?.toMutableList()
-
-      if (mapList != null) {
-        if (!mapList.contains(filename)) {
-          filename = options.labelsBase+"_en.txt"
-        }
-      }
-    } catch (ex: IOException) {
-      ex.printStackTrace()
-      filename = options.labelsBase+"_en.txt"
-    }
-
-    Log.i(TAG,filename)
-    try {
-      val reader =
-        BufferedReader(InputStreamReader(context.assets.open(filename)))
-      val wordList = mutableListOf<String>()
-      reader.useLines { lines ->
-        lines.forEach {
-          wordList.add(it)
-        }
-      }
-      labelList = wordList.map { it.toTitleCase() }
-      Log.i(TAG, "Label list entries: ${labelList.size}")
-    } catch (e: IOException) {
-      Log.e(TAG, "Failed to read labels ${filename}: ${e.message}")
     }
   }
 
@@ -500,14 +381,6 @@ class SoundClassifier(
     return when {
       prob >= options.metaProbabilityThreshold -> (0.5f + 0.5f*prob)  //mixture between geoExclude and geoMerge from birdnet live app
       else -> 0f
-    }
-  }
-
-  private fun generateDummyAudioInput(inputBuffer: FloatBuffer) {
-    val twoPiTimesFreq = 2 * Math.PI.toFloat() * 1000f
-    for (i in 0 until modelInputLength) {
-      val x = i.toFloat() / (modelInputLength - 1)
-      inputBuffer.put(i, sin(twoPiTimesFreq * x.toDouble()).toFloat())
     }
   }
 
@@ -712,8 +585,6 @@ class SoundClassifier(
         val url =
           if (max!!.value > options.displayImageThreshold && !eBirdList[max.index].startsWith("t-")) {
             "https://birdnet.cornell.edu/taxonomy/api/image/" + eBirdList[max.index]
-            //"https://macaulaylibrary.org/asset/" + assetList[max.index] + "/embed"
-            //"https://cdn.download.ams.birds.cornell.edu/api/v2/asset/" + assetList[max.index] + "/320"
           } else {
             mBinding.webview.url
           }
@@ -808,10 +679,6 @@ class SoundClassifier(
     copy.flip()     // Prepare the copy for reading
     return copy
   }
-
-  fun String.toTitleCase() =
-    replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
-      .trim()
 
   companion object {
     private const val TAG = "SoundClassifier"

@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.os.Environment
 import android.text.format.DateFormat
 import android.util.DisplayMetrics
-import android.util.Log
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -22,10 +21,7 @@ import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import net.lingala.zip4j.ZipFile
 import org.tensorflow.lite.examples.soundclassifier.databinding.ActivityViewBinding
-import java.io.BufferedReader
 import java.io.File
-import java.io.IOException
-import java.io.InputStreamReader
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -39,7 +35,6 @@ class ViewActivity : BaseActivity() {
     private lateinit var database: BirdDBHelper
     private lateinit var adapter: RecyclerOverviewListAdapterObservations
     private lateinit var birdObservations: ArrayList<BirdObservation>
-    private lateinit var assetList: List<String>
     private lateinit var labelList: List<String>
     private lateinit var labelSciList: List<String>
     private lateinit var eBirdList: List<String>
@@ -64,11 +59,11 @@ class ViewActivity : BaseActivity() {
             displayMetrics.widthPixels
         }
         val paramsWebview: ViewGroup.LayoutParams = binding.webview.getLayoutParams() as ViewGroup.LayoutParams
-        paramsWebview.height = (width / 1.8f).toInt()
+        paramsWebview.height = (width / 1.5f).toInt()
         val paramsIcon: ViewGroup.LayoutParams = binding.icon.getLayoutParams() as ViewGroup.LayoutParams
-        paramsIcon.height = (width / 1.8f).toInt()
+        paramsIcon.height = (width / 1.5f).toInt()
 
-        binding.webview.setWebViewClient(object : MlWebViewClient(this) {})
+        binding.webview.setWebViewClient(object : BNWebViewClient(this) {})
         binding.webview.settings.setDomStorageEnabled(true)
         binding.webview.settings.setJavaScriptEnabled(true)
         binding.webview.settings.setBuiltInZoomControls(true)
@@ -115,10 +110,9 @@ class ViewActivity : BaseActivity() {
             }
             true
         }
-        loadLabels(this)
-        loadScientificLabels(this)
-        loadAssetList(this)
-        loadEbirdList(this)
+        labelList = LabelFactory.commonLabels
+        labelSciList = LabelFactory.scientificLabels
+        eBirdList = LabelFactory.eBirdCodes
     }
 
     override fun onResume() {
@@ -141,8 +135,6 @@ class ViewActivity : BaseActivity() {
                     WavUtils.playWaveFile(mContext, adapter.getMillis(position))
                     val url = if ( !eBirdList[adapter.getSpeciesID(position)].startsWith("t-")) {
                         "https://birdnet.cornell.edu/taxonomy/api/image/" + eBirdList[adapter.getSpeciesID(position)]
-                        //"https://macaulaylibrary.org/asset/" + assetList[adapter.getSpeciesID(position)] + "/embed"
-                        //"https://cdn.download.ams.birds.cornell.edu/api/v2/asset/" + assetList[adapter.getSpeciesID(position)] + "/320"
                     } else {
                         "about:blank"
                     }
@@ -186,120 +178,6 @@ class ViewActivity : BaseActivity() {
         )
     }
 
-
-    /** Retrieve asset list from "assets" file */
-    private fun loadAssetList(context: Context) {
-
-        try {
-            val reader =
-                BufferedReader(InputStreamReader(context.assets.open("assets.txt")))
-            val wordList = mutableListOf<String>()
-            reader.useLines { lines ->
-                lines.forEach {
-                    wordList.add(it.trim())
-                }
-            }
-            assetList = wordList.map { it }
-        } catch (e: IOException) {
-            Log.e("ViewActivity", "Failed to read labels ${"assets.txt"}: ${e.message}")
-        }
-    }
-
-    /** Retrieve eBird taxonomy list from "taxo_code" file */
-    private fun loadEbirdList(context: Context) {
-
-        try {
-            val reader =
-                BufferedReader(InputStreamReader(context.assets.open("taxo_code.txt")))
-            val wordList = mutableListOf<String>()
-            reader.useLines { lines ->
-                lines.forEach {
-                    wordList.add(it.trim())
-                }
-            }
-            eBirdList = wordList.map { it }
-        } catch (e: IOException) {
-            Log.e("ViewActivity", "Failed to read labels ${"taxo_code.txt"}: ${e.message}")
-        }
-    }
-
-    /** Retrieve scientific labels from "labels_sci.txt" file */
-    private fun loadScientificLabels(context: Context) {
-        val filename = "labels"+"_sci.txt"
-
-        try {
-            val reader =
-                BufferedReader(InputStreamReader(context.assets.open(filename)))
-            val wordList = mutableListOf<String>()
-            reader.useLines { lines ->
-                lines.forEach {
-                    wordList.add(it)
-                }
-            }
-            labelSciList = wordList.map { it.toTitleCase() }
-            Log.i("ViewActivity", "Scientific label list entries: ${labelSciList.size}")
-        } catch (e: IOException) {
-            Log.e("ViewActivity", "Failed to read scientific labels ${filename}: ${e.message}")
-        }
-    }
-
-    /** Retrieve labels from "labels.txt" file */
-    private fun loadLabels(context: Context) {
-        val localeList = context.resources.configuration.locales
-        var language = localeList.get(0).language
-
-        if (language == "en") {
-            val country = localeList.get(0).country
-            language = when (country) {
-                "GB" -> "en_uk"
-                else -> "en"
-            }
-        } else if (language == "pt") {
-            val country = localeList.get(0).country
-            language = when (country) {
-                "BR" -> "pt_BR"
-                else -> "pt_PT"
-            }
-        }
-
-        var filename = "labels"+"_${language}.txt"
-
-        //Check if file exists
-        val assetManager = context.assets // Replace 'assets' with actual AssetManager instance
-        try {
-            val mapList = assetManager.list("")?.toMutableList()
-
-            if (mapList != null) {
-                if (!mapList.contains(filename)) {
-                    filename = "labels"+"_en.txt"
-                }
-            }
-        } catch (ex: IOException) {
-            ex.printStackTrace()
-            filename = "labels"+"_en.txt"
-        }
-
-        Log.i("ViewActivity", filename)
-
-        try {
-            val reader =
-                BufferedReader(InputStreamReader(context.assets.open(filename)))
-            val wordList = mutableListOf<String>()
-            reader.useLines { lines ->
-                lines.forEach {
-                    wordList.add(it)
-                }
-            }
-            labelList = wordList.map { it.toTitleCase() }
-            Log.i("ViewActivity", "Label list entries: ${labelList.size}")
-        } catch (e: IOException) {
-            Log.e("ViewActivity", "Failed to read labels ${filename}: ${e.message}")
-        }
-    }
-
-    private fun String.toTitleCase() =
-        replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
-            .trim()
 
     companion object {
 
