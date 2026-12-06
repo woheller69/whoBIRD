@@ -105,10 +105,7 @@ object LabelFactory {
         }
     }
 
-    // Better toTitleCase: uppercase first char, lowercase rest (robust for all locales)
-    private fun String.toTitleCase(): String = when {
-        isEmpty() -> this
-        else -> first().uppercaseChar().toString() + substring(1).lowercase(Locale.ROOT)
-    }
+    private fun String.toTitleCase() =
+        trim().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
 }
 
