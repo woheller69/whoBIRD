@@ -22,6 +22,29 @@ public class MelSpectrogram {
     private static float[] melFilters = null;
     private static final Mel mel = new Mel();
 
+    // FFT look-up tables
+    private static final float[] COS_TABLE_HI = new float[N_FFT_HIRES];
+    private static final float[] SIN_TABLE_HI = new float[N_FFT_HIRES];
+
+    static {
+        for (int i = 0; i < N_FFT_HIRES; i++) {
+            double angle = 2 * Math.PI * i / N_FFT_HIRES;
+            COS_TABLE_HI[i] = (float) cos(angle);
+            SIN_TABLE_HI[i] = (float) sin(angle);
+        }
+    }
+
+    private static final float[] COS_TABLE_LO = new float[N_FFT_LORES];
+    private static final float[] SIN_TABLE_LO = new float[N_FFT_LORES];
+
+    static {
+        for (int i = 0; i < N_FFT_LORES; i++) {
+            double angle = 2 * Math.PI * i / N_FFT_LORES;
+            COS_TABLE_LO[i] = (float) cos(angle);
+            SIN_TABLE_LO[i] = (float) sin(angle);
+        }
+    }
+
     public static Bitmap getMelBitmap(FloatBuffer audioBuffer, int sampleRate, boolean hiRes) {
         N_FFT = hiRes ? N_FFT_HIRES : N_FFT_LORES;
         N_MEL = hiRes ? N_MEL_HIRES : N_MEL_LORES;
@@ -65,8 +88,9 @@ public class MelSpectrogram {
         mel.data = new float[mel.nMel * mel.nLen];
 
         float[] hann = new float[fftSize];
+        float[] cosTable = (fftSize == N_FFT_LORES) ? COS_TABLE_LO : COS_TABLE_HI;
         for (int i = 0; i < fftSize; i++) {
-            hann[i] = (float) (0.5 * (1.0 - cos(2.0 * Math.PI * i / fftSize)));
+            hann[i] = 0.5f * (1.0f - cosTable[i]);
         }
 
         int nFft = 1 + fftSize / 2;
@@ -156,13 +180,16 @@ public class MelSpectrogram {
 
     private static void dft(float[] input, float[] output) {
         int inSize = input.length;
+        int step = N_FFT / inSize;
+        float[] COS_TABLE = N_FFT==N_FFT_LORES ? COS_TABLE_LO : COS_TABLE_HI;
+        float[] SIN_TABLE = N_FFT==N_FFT_LORES ? SIN_TABLE_LO : SIN_TABLE_HI;
         for (int k = 0; k < inSize; k++) {
             float re = 0.0f;
             float im = 0.0f;
             for (int n = 0; n < inSize; n++) {
-                float angle = (float) (2 * Math.PI * k * n / inSize);
-                re += input[n] * cos(angle);
-                im -= input[n] * sin(angle);
+                int index = (k * n % inSize) * step; // angle 2*PI*k*n/inSize, reduced to [0, 2*PI)
+                re += input[n] * COS_TABLE[index];
+                im -= input[n] * SIN_TABLE[index];
             }
             output[k * 2 + 0] = re;
             output[k * 2 + 1] = im;
@@ -171,6 +198,9 @@ public class MelSpectrogram {
 
     private static void fft(float[] input, float[] output) {
         int inSize = input.length;
+        int step = N_FFT / inSize;
+        float[] COS_TABLE = N_FFT==N_FFT_LORES ? COS_TABLE_LO : COS_TABLE_HI;
+        float[] SIN_TABLE = N_FFT==N_FFT_LORES ? SIN_TABLE_LO : SIN_TABLE_HI;
         if (inSize == 1) {
             output[0] = input[0];
             output[1] = 0.0f;
@@ -203,9 +233,8 @@ public class MelSpectrogram {
         fft(even, evenFft);
         fft(odd, oddFft);
         for (int k = 0; k < inSize / 2; k++) {
-            float theta = (float) (2 * Math.PI * k / inSize);
-            float re = (float) cos(theta);
-            float im = (float) -sin(theta);
+            float re = COS_TABLE[k * step];  // angle 2*PI*k/inSize
+            float im = -SIN_TABLE[k * step];
             float reOdd = oddFft[2 * k + 0];
             float imOdd = oddFft[2 * k + 1];
             output[2 * k + 0] = evenFft[2 * k + 0] + re * reOdd - im * imOdd;
