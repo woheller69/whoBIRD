@@ -33,4 +33,7 @@
     <string name="summary_save_wav">Garda no directorio Music un ficheiro .wav para cada detección. Require Android 12+</string>
     <string name="summary_show_spectrogram">Alta carga da CPU, non se recomenda para dispositivos antigos</string>
     <string name="bluetooth_connection">Usar Bluetooth</string>
+    <string name="download_model_restrictions">Non se debe usar BirdNET para actividades que danen a vida salvaxe, ecosistemas ou persoas!</string>
+    <string name="manual_location">Establecer localización</string>
+    <string name="error_invalid_GPS">Formato GPS non válido</string>
 </resources>
