@@ -301,7 +301,7 @@ public class MelSpectrogram {
 
                 int pixel = 0xFF000000 | (r << 16) | (g << 8) | b;
 
-                // Flip vertically so lowest frequency is at bottom
+                // Flip vertically so the lowest frequency is at bottom
                 bitmap.setPixel(i, height - 1 - j + startMel, pixel);
             }
         }
