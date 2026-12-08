@@ -50,7 +50,6 @@ import java.util.Timer
 import java.util.TimerTask
 import kotlin.concurrent.scheduleAtFixedRate
 import kotlin.math.ceil
-import kotlin.math.round
 
 /**
  * Performs classification on sound.
@@ -63,7 +62,7 @@ class SoundClassifier(
   context: Context,
   binding: ActivityMainBinding,
   private val options: Options = Options()
-) {
+): LocationHelperListener {
   internal var mContext: Context
   internal var mBinding: ActivityMainBinding
   private var database: BirdDBHelper? = null
@@ -158,7 +157,7 @@ class SoundClassifier(
     labelList = LabelFactory.commonLabels
     labelSciList = LabelFactory.scientificLabels
     eBirdList = LabelFactory.eBirdCodes
-
+    LocationHelper.addListener(this)
     loadConvertList(context)
     loadConvertGeoList(context)
     setupInterpreter(context)
@@ -304,11 +303,6 @@ class SoundClassifier(
     val week = ceil( dayOfYear*48.0/366.0) //model year has 48 weeks
     lat = location.latitude.toFloat()
     lon = location.longitude.toFloat()
-
-    Handler(Looper.getMainLooper()).post {
-      mBinding.gps.setText(mContext.getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + mContext.getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
-      mBinding.metaInfluenceSlider.isEnabled = true
-    }
 
     val metaOutputBuffer = FloatBuffer.allocate(metaModelNumClasses)
 
@@ -678,6 +672,10 @@ class SoundClassifier(
     copy.put(originalCopy)     // Copy data into the new buffer
     copy.flip()     // Prepare the copy for reading
     return copy
+  }
+
+  override fun onUpdateLocation(location: Location?) {
+    runMetaInterpreter(location!!)
   }
 
   companion object {

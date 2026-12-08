@@ -21,6 +21,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -38,8 +39,9 @@ import androidx.preference.PreferenceManager
 import com.google.android.material.slider.LabelFormatter.LABEL_GONE
 import org.tensorflow.lite.examples.soundclassifier.databinding.ActivityMainBinding
 import org.woheller69.freeDroidWarn.FreeDroidWarn
+import kotlin.math.round
 
-class MainActivity : BaseActivity() {
+class MainActivity : BaseActivity(), LocationHelperListener {
 
   private lateinit var soundClassifier: SoundClassifier
   private lateinit var binding: ActivityMainBinding
@@ -147,8 +149,8 @@ class MainActivity : BaseActivity() {
       audioManager.stopBluetoothSco()
       audioManager.isBluetoothScoOn = false
     }
-
-    LocationHelper.requestLocation(this, soundClassifier)
+    LocationHelper.addListener(this)
+    LocationHelper.requestLocation(this)
     if (!checkLocationPermission()){
       Toast.makeText(this, this.resources.getString(R.string.error_location_permission), Toast.LENGTH_SHORT).show()
     }
@@ -276,6 +278,14 @@ class MainActivity : BaseActivity() {
       }
     }
   soundClassifier.recognizeAndDisplay(buffer)
+  }
+
+  override fun onUpdateLocation(location: Location?) {
+    val lat = location!!.latitude.toFloat()
+    val lon = location!!.longitude.toFloat()
+    binding.gps.setText(getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
+    binding.metaInfluenceSlider.isEnabled = true
+
   }
 
 }

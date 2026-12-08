@@ -13,7 +13,19 @@ import android.widget.Toast;
 import androidx.core.app.ActivityCompat;
 import androidx.preference.PreferenceManager;
 
+import java.util.ArrayList;
+import java.util.List;
+
+interface LocationHelperListener{
+    void onUpdateLocation(Location location);
+}
+
 public class LocationHelper {
+    private static List<LocationHelperListener> listeners = new ArrayList<>();
+
+    static void addListener(LocationHelperListener toAdd) {
+        listeners.add(toAdd);
+    }
     private static Location oldLocation;
     private static long oldLocationTime = 0;
     private static Location preciseLocation;
@@ -24,13 +36,18 @@ public class LocationHelper {
         preciseLocation.setLongitude(0.0f);
     }
 
+    static public void broadcastLocation(Location location) {
+        for (LocationHelperListener hl : listeners)
+            hl.onUpdateLocation(location);
+    }
+
     static void stopLocation(Context context){
         LocationManager locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
         if (locationListenerGPS!=null) locationManager.removeUpdates(locationListenerGPS);
         locationListenerGPS=null;
     }
 
-    static void requestLocation(Context context, SoundClassifier soundClassifier) {
+    static void requestLocation(Context context) {
 
         SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
         if (sharedPreferences.getBoolean("manual_location", false)){
@@ -41,13 +58,13 @@ public class LocationHelper {
             preciseLocation.setLatitude(Double.parseDouble(lat));
             preciseLocation.setLongitude(Double.parseDouble(lon));
             oldLocation = preciseLocation;
-            soundClassifier.runMetaInterpreter(oldLocation);
+            broadcastLocation(oldLocation);
             oldLocationTime = 0;
             return;
         }
 
         if (System.currentTimeMillis() - oldLocationTime > 3 * 60 * 1000) {oldLocation = null; oldLocationTime = 0;}  //location older than 3 min -> reset
-        else soundClassifier.runMetaInterpreter(oldLocation);
+        else broadcastLocation(oldLocation);
 
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED && checkLocationProvider(context)) {
             LocationManager locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
@@ -64,7 +81,7 @@ public class LocationHelper {
 
                         oldLocation = roundLoc;
                         oldLocationTime = System.currentTimeMillis();
-                        soundClassifier.runMetaInterpreter(roundLoc);
+                        broadcastLocation(roundLoc);
                     }
                 }
 
