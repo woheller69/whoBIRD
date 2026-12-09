@@ -19,7 +19,6 @@ package org.tensorflow.lite.examples.soundclassifier
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.location.Location
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -45,11 +44,9 @@ import java.nio.ByteBuffer
 import java.nio.FloatBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
-import java.time.LocalDate
 import java.util.Timer
 import java.util.TimerTask
 import kotlin.concurrent.scheduleAtFixedRate
-import kotlin.math.ceil
 
 /**
  * Performs classification on sound.
@@ -62,7 +59,7 @@ class SoundClassifier(
   context: Context,
   binding: ActivityMainBinding,
   private val options: Options = Options()
-): LocationHelperListener {
+): GeoModelListener {
   internal var mContext: Context
   internal var mBinding: ActivityMainBinding
   private var database: BirdDBHelper? = null
@@ -70,20 +67,16 @@ class SoundClassifier(
     this.mContext = context.applicationContext
     this.mBinding = binding
     this.database = BirdDBHelper.getInstance(mContext)
+    GeoClassifier(mContext, GeoClassifier.Options())
   }
   class Options(
     /** Path of the .txt file, relative to the assets/ directory.  */
     val convertFile: String = "convert.txt",
-    /** Path of the .txt file, relative to the assets/ directory.  */
-    val convertGeoFile: String = "convert_geo.txt",
     /** Path of the converted .tflite file, relative to the assets/ directory.  */
     val modelPath: String = "model.tflite",
-    /** Path of the meta model .tflite file, relative to the assets/ directory.  */
-    val metaModelPath: String = "metaModel.tflite",
+
     /** The required audio sample rate in Hz.  */
     val sampleRate: Int = 32000,
-    /** Probability value above which a class in the meta model is labeled as active (i.e., detected) */
-    var metaProbabilityThreshold: Float = 0.03f,  //geoExclude from birdnet live app uses 0.03 as cut off
 
     /** Probability value above which a class is shown as image. (default 0.5) */
     var displayImageThreshold: Float = 0.65f,  //min must be > 0
@@ -110,34 +103,23 @@ class SoundClassifier(
 
   lateinit var convertList: List<Int>
 
-  lateinit var convertGeoList: List<Int>
-
-  /** Names of the model's output classes.  */
-
   /** How many milliseconds between consecutive model inference calls.  */
   private var inferenceInterval = 800L
 
   /** The TFLite interpreter instance.  */
   private lateinit var interpreter: Interpreter
-  private lateinit var meta_interpreter: Interpreter
 
   /** Audio length (in # of PCM samples) required by the TFLite model.  */
   private var modelInputLength = 0
 
-  /** input Length of the meta model  */
-  private var metaModelInputLength = 0
-
   /** Number of output classes of the TFLite model.  */
   private var modelNumClasses = 0
-  private var metaModelNumClasses = 0
 
 
   /** Used to hold the real-time probabilities predicted by the model for the output classes.  */
   private lateinit var predictionProbs: FloatArray
-  private lateinit var predictionProbsOld: FloatArray
-  private lateinit var metaPredictionProbs: FloatArray
-  private lateinit var metaPredictionProbsOld: FloatArray
-  private lateinit var metaPredictionProbsMax: FloatArray
+  private lateinit var predictionProbsMapped: FloatArray
+  private lateinit var geoPredictionProbsMapped: FloatArray
 
   /** Latest prediction latency in milliseconds.  */
   private var latestPredictionLatencyMs = 0f
@@ -151,17 +133,14 @@ class SoundClassifier(
   private lateinit var inputBuffer: FloatBuffer
   private lateinit var inputBufferSnapshot: FloatBuffer
   private lateinit var recognizerWorkingBuffer: FloatBuffer
-  private lateinit var metaInputBuffer: FloatBuffer
 
   init {
     labelList = LabelFactory.commonLabels
     labelSciList = LabelFactory.scientificLabels
     eBirdList = LabelFactory.eBirdCodes
-    LocationHelper.addListener(this)
+    GeoClassifier.addListener(this)
     loadConvertList(context)
-    loadConvertGeoList(context)
     setupInterpreter(context)
-    setupMetaInterpreter(context)
   }
 
   /**
@@ -204,23 +183,6 @@ class SoundClassifier(
     }
   }
 
-  private fun loadConvertGeoList(context: Context) {
-
-    try {
-      val reader =
-        BufferedReader(InputStreamReader(context.assets.open(options.convertGeoFile)))
-      val wordList = mutableListOf<String>()
-      reader.useLines { lines ->
-        lines.forEach {
-          wordList.add(it.trim())
-        }
-      }
-      convertGeoList = wordList.map { Integer.parseInt(it) }
-    } catch (e: IOException) {
-      Log.e(TAG, "Failed to read ${options.convertGeoFile}: ${e.message}")
-    }
-  }
-
   private fun setupInterpreter(context: Context) {
     try {
       val modelFilePath = context.getDir("filesdir", Context.MODE_PRIVATE).absolutePath + "/"+ options.modelPath
@@ -245,137 +207,16 @@ class SoundClassifier(
     val outputShape = interpreter.getOutputTensor(0).shape()
     Log.i(TAG, "TFLite output shape: ${outputShape.contentToString()}")
     modelNumClasses = outputShape[1]
-    if (modelNumClasses != labelList.size) {
-      Log.e(
-        TAG,
-        "Mismatch between metadata number of classes (${labelList.size})" +
-                " and model output length ($modelNumClasses)"
-      )
-    }
+
     // Fill the array with NaNs initially.
     predictionProbs = FloatArray(modelNumClasses) { Float.NaN }
+    predictionProbsMapped = FloatArray(labelList.size) { Float.NaN }
 
-    inputBuffer = FloatBuffer.allocate(modelInputLength)
+    geoPredictionProbsMapped = GeoClassifier.getGeoProbs()
+      ?: FloatArray(labelList.size) { 1f }
 
-  }
+     inputBuffer = FloatBuffer.allocate(modelInputLength)
 
-  private fun setupMetaInterpreter(context: Context) {
-
-    try {
-      val metaModelFilePath = context.getDir("filesdir", Context.MODE_PRIVATE).absolutePath + "/"+ options.metaModelPath
-      Log.i(TAG, "Trying to create TFLite buffer from $metaModelFilePath")
-      val metaModelFile = File(metaModelFilePath)
-      val tfliteBuffer: ByteBuffer = FileChannel.open(metaModelFile.toPath(), StandardOpenOption.READ).use { channel ->
-        channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size())
-      }
-      Log.i(TAG, "Done creating TFLite buffer from $metaModelFilePath")
-
-      meta_interpreter = Interpreter(tfliteBuffer, Interpreter.Options())
-    } catch (e: IOException) {
-      Log.e(TAG, "Failed to load TFLite model - ${e.message}")
-      return
-    }
-    // Inspect input and output specs.
-    val metaInputShape = meta_interpreter.getInputTensor(0).shape()
-    Log.i(TAG, "TFLite meta model input shape: ${metaInputShape.contentToString()}")
-    metaModelInputLength = metaInputShape[1]
-
-    val metaOutputShape = meta_interpreter.getOutputTensor(0).shape()
-    Log.i(TAG, "TFLite meta model output shape: ${metaOutputShape.contentToString()}")
-    metaModelNumClasses = metaOutputShape[1]
-    if (metaModelNumClasses != labelList.size) {
-      Log.e(
-        TAG,
-        "Mismatch between metadata number of classes (${labelList.size})" +
-                " and meta model output length ($metaModelNumClasses)"
-      )
-    }
-    // Fill the array with 1 initially.
-    metaPredictionProbs = FloatArray(metaModelNumClasses) { 1f }
-    metaInputBuffer = FloatBuffer.allocate(metaModelInputLength)
-
-    predictionProbsOld = FloatArray(labelList.size) { Float.NaN }
-    metaPredictionProbsOld = FloatArray(labelList.size) { 1f }
-  }
-
-  fun runMetaInterpreter(location: Location) {
-    val dayOfYear = LocalDate.now().dayOfYear
-    val week = ceil( dayOfYear*48.0/366.0) //model year has 48 weeks
-    lat = location.latitude.toFloat()
-    lon = location.longitude.toFloat()
-
-    val metaOutputBuffer = FloatBuffer.allocate(metaModelNumClasses)
-
-    val sharedPref = PreferenceManager.getDefaultSharedPreferences(mContext)
-    val metaExtended= sharedPref.getBoolean("meta_extended", true)
-
-    if (metaExtended) { // Only run for all 48 weeks if option is set
-      metaPredictionProbsMax = FloatArray(metaModelNumClasses) { 0f }
-      for (weekindex in 1..48) {
-
-        // Prepare input buffer
-        metaInputBuffer.put(0, lat)
-        metaInputBuffer.put(1, lon)
-        metaInputBuffer.put(2, weekindex.toFloat())
-        metaInputBuffer.rewind()
-
-        // Run interpreter
-        metaOutputBuffer.clear()
-        meta_interpreter.run(metaInputBuffer, metaOutputBuffer)
-        metaOutputBuffer.rewind()
-        // Update max values
-        for (i in 0 until metaModelNumClasses) {
-          val value = metaOutputBuffer.get(i)
-          if (value > metaPredictionProbsMax[i]) {
-            metaPredictionProbsMax[i] = value
-          }
-        }
-      }
-    }
-
-    // Run for the current week
-    metaInputBuffer.put(0, lat)
-    metaInputBuffer.put(1, lon)
-    metaInputBuffer.put(2, week.toFloat())
-    metaInputBuffer.rewind()
-
-    metaOutputBuffer.clear()
-    meta_interpreter.run(metaInputBuffer, metaOutputBuffer)
-    metaOutputBuffer.rewind()
-    metaOutputBuffer.get(metaPredictionProbs)
-
-    // If extended, run threshold logic for both current and max arrays
-    if (metaExtended) {
-      for (i in metaPredictionProbs.indices) {
-        val blended = 0.5f * applyGeoWeight(metaPredictionProbs[i]) +
-                0.5f * applyGeoWeight(metaPredictionProbsMax[i])
-        metaPredictionProbs[i] = blended
-      }
-    } else {
-      for (i in metaPredictionProbs.indices) {
-        metaPredictionProbs[i] = applyGeoWeight(metaPredictionProbs[i])
-      }
-    }
-
-//Map to V2.4 model indices
-// 🔹 1. Clear buffer to prevent stale/NaN values
-    metaPredictionProbsOld.fill(0f)
-
-// 🔹 2. Map new → old indices
-    for (newIdx in metaPredictionProbs.indices) {
-      val oldIdx = convertGeoList.indexOf(newIdx)
-      if (oldIdx in metaPredictionProbsOld.indices) { // ✅ Handles -1 and out-of-bounds safely
-        metaPredictionProbsOld[oldIdx] = metaPredictionProbs[newIdx]
-      } //Todo: handle oldIdx == -2 which means the geomodel does not have this species, but the BirdNet model has. Currently these are 0f
-    }
-
-  }
-
-  private fun applyGeoWeight(prob: Float): Float {
-    return when {
-      prob >= options.metaProbabilityThreshold -> (0.5f + 0.5f*prob)  //mixture between geoExclude and geoMerge from birdnet live app
-      else -> 0f
-    }
   }
 
   /** Start recording and triggers recognition.  */
@@ -540,21 +381,21 @@ class SoundClassifier(
 
 //  Map to V2.4 model indices
 // 🔹 1. Clear buffer to prevent stale/NaN values
-    predictionProbsOld.fill(0f)
+    predictionProbsMapped.fill(0f)
 
 // 🔹 2. Map new → old indices
     for (newIdx in predictionProbs.indices) {
       val oldIdx = convertList.indexOf(newIdx)
-      if (oldIdx in predictionProbsOld.indices) { // ✅ Handles -1 and out-of-bounds safely
-        predictionProbsOld[oldIdx] = predictionProbs[newIdx]
+      if (oldIdx in predictionProbsMapped.indices) { // ✅ Handles -1 and out-of-bounds safely
+        predictionProbsMapped[oldIdx] = predictionProbs[newIdx]
       }
     }
 
-    val metaInfluence = mBinding.metaInfluenceSlider.value / 100.0f
+    val geoInfluence = mBinding.geoInfluenceSlider.value / 100.0f
 
     val probList = mutableListOf<Float>()
-    for (i in predictionProbsOld.indices) {
-      probList.add(predictionProbsOld[i]*( 1- metaInfluence + metaInfluence* metaPredictionProbsOld[i]))  //sigmoid obviously already applied.
+    for (i in predictionProbsMapped.indices) {
+      probList.add(predictionProbsMapped[i]*( 1- geoInfluence + geoInfluence* geoPredictionProbsMapped[i]))  //sigmoid obviously already applied.
     }
 
     probList.withIndex().also {
@@ -674,16 +515,13 @@ class SoundClassifier(
     return copy
   }
 
-  override fun onUpdateLocation(location: Location?) {
-    runMetaInterpreter(location!!)
+
+  override fun onUpdateGeo(probabilities: FloatArray) {
+    geoPredictionProbsMapped = probabilities
   }
 
   companion object {
     private const val TAG = "SoundClassifier"
-    var lat: Float = 0.0f
-    var lon: Float = 0.0f
-    /** Number of nanoseconds in a millisecond  */
-    private const val NANOS_IN_MILLIS = 1_000_000.toDouble()
   }
 }
 

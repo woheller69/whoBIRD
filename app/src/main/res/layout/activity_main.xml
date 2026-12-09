@@ -154,7 +154,7 @@
                     android:id="@+id/check_ignore_meta_text"
                     android:text="@string/meta_influence" />
                 <com.google.android.material.slider.Slider
-                    android:id="@+id/meta_influence_slider"
+                    android:id="@+id/geo_influence_slider"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="16dp"

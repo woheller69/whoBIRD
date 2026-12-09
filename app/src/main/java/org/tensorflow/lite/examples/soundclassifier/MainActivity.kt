@@ -124,8 +124,8 @@ class MainActivity : BaseActivity(), LocationHelperListener {
 
 
     val metaModelInfluence = sharedPref.getFloat("meta_model_influence", 60.0f)
-    binding.metaInfluenceSlider.value = metaModelInfluence
-    binding.metaInfluenceSlider.addOnChangeListener { slider, value, fromUser ->
+    binding.geoInfluenceSlider.value = metaModelInfluence
+    binding.geoInfluenceSlider.addOnChangeListener { slider, value, fromUser ->
       val editor=sharedPref.edit()
       editor.putFloat("meta_model_influence", value)
       editor.apply()
@@ -284,7 +284,7 @@ class MainActivity : BaseActivity(), LocationHelperListener {
     val lat = location!!.latitude.toFloat()
     val lon = location!!.longitude.toFloat()
     binding.gps.setText(getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
-    binding.metaInfluenceSlider.isEnabled = true
+    binding.geoInfluenceSlider.isEnabled = true
 
   }
 
