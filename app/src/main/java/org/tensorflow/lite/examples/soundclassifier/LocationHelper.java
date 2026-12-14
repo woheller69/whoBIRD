@@ -47,25 +47,7 @@ public class LocationHelper {
         locationListenerGPS=null;
     }
 
-    static void requestLocation(Context context) {
-
-        SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
-        if (sharedPreferences.getBoolean("manual_location", false)){
-            String manualLocation = sharedPreferences.getString("manual_location_value", "0.000/0.000");
-            String lat = manualLocation.split("/")[0];
-            String lon = manualLocation.split("/")[1];
-            preciseLocation = new Location("GPS");
-            preciseLocation.setLatitude(Double.parseDouble(lat));
-            preciseLocation.setLongitude(Double.parseDouble(lon));
-            oldLocation = preciseLocation;
-            broadcastLocation(oldLocation);
-            oldLocationTime = 0;
-            return;
-        }
-
-        if (System.currentTimeMillis() - oldLocationTime > 3 * 60 * 1000) {oldLocation = null; oldLocationTime = 0;}  //location older than 3 min -> reset
-        else broadcastLocation(oldLocation);
-
+    static void setupLocationListener(Context context){
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED && checkLocationProvider(context)) {
             LocationManager locationManager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
             if (locationListenerGPS==null) locationListenerGPS = new LocationListener() {
@@ -100,6 +82,26 @@ public class LocationHelper {
             };
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000, 0, locationListenerGPS);
         }
+    }
+    static void requestLocation(Context context) {
+
+        SharedPreferences sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context);
+        if (sharedPreferences.getBoolean("manual_location", false)){
+            String manualLocation = sharedPreferences.getString("manual_location_value", "0.000/0.000");
+            String lat = manualLocation.split("/")[0];
+            String lon = manualLocation.split("/")[1];
+            preciseLocation = new Location("GPS");
+            preciseLocation.setLatitude(Double.parseDouble(lat));
+            preciseLocation.setLongitude(Double.parseDouble(lon));
+            oldLocation = preciseLocation;
+            broadcastLocation(oldLocation);
+            oldLocationTime = 0;
+            return;
+        }
+
+        if (System.currentTimeMillis() - oldLocationTime > 3 * 60 * 1000) {oldLocation = null; oldLocationTime = 0;}  //location older than 3 min -> reset
+        else broadcastLocation(oldLocation);
+
     }
 
     public static boolean checkLocationProvider(Context context) {

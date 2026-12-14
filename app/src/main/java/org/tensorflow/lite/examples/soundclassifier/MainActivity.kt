@@ -150,7 +150,7 @@ class MainActivity : BaseActivity(), LocationHelperListener {
       audioManager.isBluetoothScoOn = false
     }
     LocationHelper.addListener(this)
-    LocationHelper.requestLocation(this)
+    LocationHelper.requestLocation(applicationContext)
     if (!checkLocationPermission()){
       Toast.makeText(this, this.resources.getString(R.string.error_location_permission), Toast.LENGTH_SHORT).show()
     }

@@ -67,7 +67,6 @@ class SoundClassifier(
     this.mContext = context.applicationContext
     this.mBinding = binding
     this.database = BirdDBHelper.getInstance(mContext)
-    GeoClassifier(mContext, GeoClassifier.Options())
   }
   class Options(
     /** Path of the .txt file, relative to the assets/ directory.  */

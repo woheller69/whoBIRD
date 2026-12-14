@@ -206,7 +206,11 @@ class GeoClassifier(
     private lateinit var geoPredictionProbsMapped: FloatArray
     private val listeners: MutableList<GeoModelListener> = ArrayList()
     fun getGeoProbs(): FloatArray? {
-      return geoPredictionProbsMapped?.copyOf()
+      return if (::geoPredictionProbsMapped.isInitialized) {
+        geoPredictionProbsMapped.copyOf()
+      } else {
+        null // ✅ Safely returns null before initialization
+      }
     }
     private const val TAG = "GeoClassifier"
   }
