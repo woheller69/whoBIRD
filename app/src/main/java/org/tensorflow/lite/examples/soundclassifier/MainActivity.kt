@@ -43,12 +43,10 @@ import kotlin.math.round
 
 class MainActivity : BaseActivity(), LocationHelperListener {
 
-  private lateinit var soundClassifier: SoundClassifier
   private lateinit var binding: ActivityMainBinding
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    LabelFactory.initialize(this)
     binding = ActivityMainBinding.inflate(layoutInflater)
     setContentView(binding.root)
 
@@ -78,7 +76,7 @@ class MainActivity : BaseActivity(), LocationHelperListener {
 
     binding.rangeSlider.labelBehavior = LABEL_GONE
 
-    soundClassifier = SoundClassifier(this, binding, SoundClassifier.Options())
+    soundClassifier.setBinding(binding)
     binding.gps.setText(getString(R.string.latitude)+": --.-- / " + getString(R.string.longitude) + ": --.--" )
     binding.webview.setWebViewClient(object : BNWebViewClient(this) {})
     binding.webview.settings.setDomStorageEnabled(true)

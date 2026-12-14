@@ -19,6 +19,7 @@ object LabelFactory {
     private var labelList: List<String> = emptyList()
     private var labelSciList: List<String> = emptyList()
 
+    @JvmStatic
     fun initialize(context: Context) {
         if (labelList.isNotEmpty()) return  // Already loaded
 

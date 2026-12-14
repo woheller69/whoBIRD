@@ -57,15 +57,13 @@ import kotlin.concurrent.scheduleAtFixedRate
  */
 class SoundClassifier(
   context: Context,
-  binding: ActivityMainBinding,
   private val options: Options = Options()
 ): GeoModelListener {
   internal var mContext: Context
-  internal var mBinding: ActivityMainBinding
+  lateinit var mBinding: ActivityMainBinding
   private var database: BirdDBHelper? = null
   init {
     this.mContext = context.applicationContext
-    this.mBinding = binding
     this.database = BirdDBHelper.getInstance(mContext)
   }
   class Options(
@@ -140,6 +138,10 @@ class SoundClassifier(
     GeoClassifier.addListener(this)
     loadConvertList(context)
     setupInterpreter(context)
+  }
+
+  fun setBinding(mainBinding: ActivityMainBinding){
+    mBinding = mainBinding
   }
 
   /**
