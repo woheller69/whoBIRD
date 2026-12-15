@@ -58,7 +58,7 @@ import kotlin.concurrent.scheduleAtFixedRate
 class SoundClassifier(
   context: Context,
   private val options: Options = Options()
-): GeoModelListener {
+): GeoClassifierListener {
   internal var mContext: Context
   lateinit var mBinding: ActivityMainBinding
   private var database: BirdDBHelper? = null

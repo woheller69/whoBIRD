@@ -16,7 +16,7 @@ import java.nio.file.StandardOpenOption
 import java.time.LocalDate
 import kotlin.math.ceil
 
-interface GeoModelListener {
+interface GeoClassifierListener {
   fun onUpdateGeo(probabilities: FloatArray)
 }
 
@@ -202,9 +202,9 @@ class GeoClassifier(
   }
 
   companion object {
-    fun addListener(toAdd: GeoModelListener) { listeners.add(toAdd) }
+    fun addListener(toAdd: GeoClassifierListener) { listeners.add(toAdd) }
     private lateinit var geoPredictionProbsMapped: FloatArray
-    private val listeners: MutableList<GeoModelListener> = ArrayList()
+    private val listeners: MutableList<GeoClassifierListener> = ArrayList()
     fun getGeoProbs(): FloatArray? {
       return if (::geoPredictionProbsMapped.isInitialized) {
         geoPredictionProbsMapped.copyOf()
