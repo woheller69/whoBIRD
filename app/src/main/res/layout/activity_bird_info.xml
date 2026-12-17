@@ -54,11 +54,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone"
+                android:alpha="0.6"
                 android:layout_alignParentEnd="true"
                 android:layout_alignBottom="@id/webview"
                 android:background="?colorSurfaceVariant"
                 android:paddingHorizontal="3dp"
-                android:layout_marginEnd="10dp"
+                android:layout_marginEnd="3dp"
                 android:layout_marginBottom="3dp"
                 android:textColor="@android:color/white"
                 android:textSize="9dp" />
@@ -67,11 +68,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone"
+                android:alpha="0.6"
                 android:layout_above="@id/webview_latinname"
                 android:layout_alignParentEnd="true"
                 android:background="?colorSurfaceVariant"
                 android:paddingHorizontal="3dp"
-                android:layout_marginEnd="10dp"
+                android:layout_marginEnd="3dp"
                 android:textStyle="bold"
                 android:textIsSelectable="true"
                 android:textColor="?colorPrimary"
@@ -81,11 +83,12 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:visibility="gone"
+                android:alpha="0.6"
                 android:layout_above="@id/webview_url"
                 android:layout_alignParentEnd="true"
                 android:background="?colorSurfaceVariant"
                 android:paddingHorizontal="3dp"
-                android:layout_marginEnd="10dp"
+                android:layout_marginEnd="3dp"
                 android:textStyle="italic"
                 android:textIsSelectable="true"
                 android:textColor="?colorPrimary"
@@ -95,10 +98,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
-
-            <Space
-                android:layout_width="match_parent"
-                android:layout_height="10dp"/>
 
             <LinearLayout
                 android:layout_width="wrap_content"
@@ -119,6 +118,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:visibility="invisible"
+                    android:layout_marginHorizontal="10dp"
                     android:buttonTint="?colorPrimary"
                     android:textColor="?colorPrimary"
                     android:button="@drawable/checkbox_geofilter" />
