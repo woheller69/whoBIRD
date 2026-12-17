@@ -2,6 +2,7 @@ package org.tensorflow.lite.examples.soundclassifier
 
 import android.content.Context
 import android.content.Intent
+import android.location.Location
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,9 +13,10 @@ import android.webkit.WebSettings
 import androidx.core.widget.doOnTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import org.tensorflow.lite.examples.soundclassifier.databinding.ActivityBirdInfoBinding
+import kotlin.math.round
 
 
-class BirdInfoActivity : BaseActivity() {
+class BirdInfoActivity : BaseActivity(), GeoClassifierListener, LocationHelperListener {
 
     private lateinit var binding: ActivityBirdInfoBinding
     private lateinit var database: BirdDBHelper
@@ -24,6 +26,7 @@ class BirdInfoActivity : BaseActivity() {
     private lateinit var eBirdList: List<String>
     private lateinit var mContext: Context
     private lateinit var allBirdsList: ArrayList<Triple<Int, String, String>>
+    private lateinit var geoPredictionProbs: FloatArray
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +34,12 @@ class BirdInfoActivity : BaseActivity() {
         database = BirdDBHelper.getInstance(this)
         mContext = this
         setContentView(binding.root)
-
+        binding.gps.setText(getString(R.string.latitude)+": --.-- / " + getString(R.string.longitude) + ": --.--" )
+        LocationHelper.addListener(this)
+        LocationHelper.requestLocation(applicationContext)
+        GeoClassifier.addListener(this)
+        geoPredictionProbs = GeoClassifier.getGeoProbs()
+            ?: FloatArray(labelList.size) { 1f }
         binding.bottomAppBar.setOnApplyWindowInsetsListener(null)
         binding.bottomNavigationView.setOnApplyWindowInsetsListener(null)
         //Set aspect ratio for webview and icon
@@ -79,15 +87,7 @@ class BirdInfoActivity : BaseActivity() {
         labelList = LabelFactory.commonLabels
         labelSciList = LabelFactory.scientificLabels
         eBirdList = LabelFactory.eBirdCodes
-
-        allBirdsList = labelList
-            .zip(labelSciList)
-            .mapIndexed { index, (common, scientific) ->
-                Triple(index, scientific, common)
-            }
-            .sortedBy { it.third }  // sort by common name
-            .distinctBy { it.second }  //remove duplicates
-            .toCollection(ArrayList())
+        filterAllBirdsList("")
 
     }
 
@@ -141,17 +141,37 @@ class BirdInfoActivity : BaseActivity() {
             })
         )
         binding.searchEdit.doOnTextChanged { text, start, before, count ->
-            allBirdsList = labelList
-                .zip(labelSciList)
-                .mapIndexed { index, (common, scientific) ->
-                    Triple(index, scientific, common)
-                }.filter { it.second.contains(text.toString(), ignoreCase = true) || it.third.contains(text.toString(), ignoreCase = true) } // Add the filter here
-                .sortedBy { it.third }  // sort by common name
-                .distinctBy { it.second }  //remove duplicates
-                .toCollection(ArrayList())
+            filterAllBirdsList(text)
             adapter.updateBirdList(allBirdsList)
         }
+        binding.geofilter.setOnCheckedChangeListener { button, bool ->
+            filterAllBirdsList("")
+            adapter.updateBirdList(allBirdsList)
+            binding.searchEdit.setText("")
+        }
+    }
 
+    private fun filterAllBirdsList(text: CharSequence?) {
+        allBirdsList = labelList
+            .zip(labelSciList)
+            .mapIndexed { index, (common, scientific) ->
+                Triple(index, scientific, common)
+            }.filter {
+                it.second.contains(
+                    text.toString(),
+                    ignoreCase = true
+                ) || it.third.contains(
+                    text.toString(),
+                    ignoreCase = true
+                )
+            } // Add the filter here
+            .sortedBy { it.third }  // sort by common name
+            .distinctBy { it.second }  //remove duplicates
+            .filter { if (!binding.geofilter.isChecked) true
+                      else (geoPredictionProbs[it.first] > 0f)} //apply geofilter
+            .toCollection(ArrayList())
+
+        binding.numSpecies.setText(allBirdsList.size.toString())
     }
 
     companion object {
@@ -168,6 +188,17 @@ class BirdInfoActivity : BaseActivity() {
         val position = binding.webviewEbird.tag as Int
         val id = adapter.getSpeciesID(position)
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://ebird.org/species/"+eBirdList[id])))
+    }
+
+    override fun onUpdateGeo(probabilities: FloatArray) {
+        geoPredictionProbs = probabilities
+    }
+
+    override fun onUpdateLocation(location: Location?) {
+        val lat = location!!.latitude.toFloat()
+        val lon = location!!.longitude.toFloat()
+        binding.gps.setText(getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
+        binding.geofilter.visibility = View.VISIBLE
     }
 
 }
