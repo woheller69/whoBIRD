@@ -192,13 +192,13 @@ class BirdInfoActivity : BaseActivity(), GeoClassifierListener, LocationHelperLi
 
     override fun onUpdateGeo(probabilities: FloatArray) {
         geoPredictionProbs = probabilities
+        binding.geofilter.visibility = View.VISIBLE
     }
 
     override fun onUpdateLocation(location: Location?) {
         val lat = location!!.latitude.toFloat()
         val lon = location!!.longitude.toFloat()
         binding.gps.setText(getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
-        binding.geofilter.visibility = View.VISIBLE
     }
 
 }
