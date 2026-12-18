@@ -35,4 +35,5 @@
     <string name="bluetooth_connection">Použít Bluetooth</string>
     <string name="manual_location">Nastavit lokaci</string>
     <string name="error_invalid_GPS">Neplatný formát GPS</string>
+    <string name="download_model_restrictions">BirdNET nesmí být využíván k podporování činností, které poškozují volně žijící zvířata, ekosystémy nebo lidi!</string>
 </resources>
