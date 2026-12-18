@@ -35,9 +35,9 @@ class BirdInfoActivity : BaseActivity(), GeoClassifierListener, LocationHelperLi
         mContext = this
         setContentView(binding.root)
         binding.gps.setText(getString(R.string.latitude)+": --.-- / " + getString(R.string.longitude) + ": --.--" )
+        GeoClassifier.addListener(this)
         LocationHelper.addListener(this)
         LocationHelper.requestLocation(applicationContext)
-        GeoClassifier.addListener(this)
         geoPredictionProbs = GeoClassifier.getGeoProbs()
             ?: FloatArray(labelList.size) { 1f }
         binding.bottomAppBar.setOnApplyWindowInsetsListener(null)
@@ -195,9 +195,9 @@ class BirdInfoActivity : BaseActivity(), GeoClassifierListener, LocationHelperLi
         binding.geofilter.visibility = View.VISIBLE
     }
 
-    override fun onUpdateLocation(location: Location?) {
-        val lat = location!!.latitude.toFloat()
-        val lon = location!!.longitude.toFloat()
+    override fun onUpdateLocation(location: Location) {
+        val lat = location.latitude.toFloat()
+        val lon = location.longitude.toFloat()
         binding.gps.setText(getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
     }
 

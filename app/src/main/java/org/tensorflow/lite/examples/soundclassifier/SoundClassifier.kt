@@ -132,10 +132,10 @@ class SoundClassifier(
   private lateinit var recognizerWorkingBuffer: FloatBuffer
 
   init {
+    GeoClassifier.addListener(this)
     labelList = LabelFactory.commonLabels
     labelSciList = LabelFactory.scientificLabels
     eBirdList = LabelFactory.eBirdCodes
-    GeoClassifier.addListener(this)
     loadConvertList(context)
     setupInterpreter(context)
   }

@@ -278,9 +278,9 @@ class MainActivity : BaseActivity(), LocationHelperListener {
   soundClassifier.recognizeAndDisplay(buffer)
   }
 
-  override fun onUpdateLocation(location: Location?) {
-    val lat = location!!.latitude.toFloat()
-    val lon = location!!.longitude.toFloat()
+  override fun onUpdateLocation(location: Location) {
+    val lat = location.latitude.toFloat()
+    val lon = location.longitude.toFloat()
     binding.gps.setText(getString(R.string.latitude)+": " + (round(lat*100.0)/100.0).toString() + " / " + getString(R.string.longitude) + ": " + (round(lon*100.0)/100).toString())
     binding.geoInfluenceSlider.isEnabled = true
 

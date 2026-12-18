@@ -197,8 +197,8 @@ class GeoClassifier(
     }
   }
 
-  override fun onUpdateLocation(location: Location?) {
-    runGeoInterpreter(location!!)
+  override fun onUpdateLocation(location: Location) {
+    runGeoInterpreter(location)
   }
 
   companion object {
