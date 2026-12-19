@@ -10,8 +10,8 @@ android {
         applicationId "org.woheller69.whobird"
         minSdk 26
         targetSdk 35
-        versionCode 56
-        versionName "5.6"
+        versionCode 60
+        versionName "6.0"
     }
 
     lintOptions{

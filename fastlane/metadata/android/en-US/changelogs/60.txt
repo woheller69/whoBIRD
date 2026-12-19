@@ -1,0 +1,3 @@
+Major code improvements
+Option for geo-filter in bird info activity
+Translations
